@@ -47,6 +47,8 @@ describe('loadApplicationConfig', () => {
     ['DEFAULT_STOCK_PRICE', '0.00'],
     ['DEFAULT_STOCK_PRICE', '-1'],
     ['DEFAULT_STOCK_PRICE', 'Infinity'],
+    ['DEFAULT_STOCK_PRICE', '0.0000000000000000000000001'],
+    ['DEFAULT_STOCK_PRICE', '1000000000000000000'],
     ['SHARE_QUANTITY_PRECISION', '3.5'],
     ['SHARE_QUANTITY_PRECISION', '19'],
     ['MARKET_TIMEZONE', 'Mars/Olympus'],

@@ -1,5 +1,8 @@
-import Decimal from 'decimal.js';
 import { IANAZone } from 'luxon';
+import {
+  isSupportedSharePrecision,
+  isSupportedStockPrice,
+} from '../orders/domain/order-precision';
 
 export interface ApplicationConfig {
   readonly port: number;
@@ -15,19 +18,22 @@ export function loadApplicationConfig(
 ): ApplicationConfig {
   const port = readInteger('PORT', env.PORT ?? '3000', 1, 65535);
   const defaultStockPrice = env.DEFAULT_STOCK_PRICE ?? '100';
-  if (
-    !/^\d+(?:\.\d+)?$/.test(defaultStockPrice) ||
-    !new Decimal(defaultStockPrice).gt(0)
-  ) {
-    throw new Error('DEFAULT_STOCK_PRICE must be a positive decimal');
+  if (!isSupportedStockPrice(defaultStockPrice)) {
+    throw new Error(
+      'DEFAULT_STOCK_PRICE must be a positive decimal with up to 18 integer and 24 fractional digits',
+    );
   }
 
-  const shareQuantityPrecision = readInteger(
-    'SHARE_QUANTITY_PRECISION',
-    env.SHARE_QUANTITY_PRECISION ?? '3',
-    0,
-    18,
-  );
+  const rawPrecision = env.SHARE_QUANTITY_PRECISION ?? '3';
+  const shareQuantityPrecision = Number(rawPrecision);
+  if (
+    !/^\d+$/.test(rawPrecision) ||
+    !isSupportedSharePrecision(shareQuantityPrecision)
+  ) {
+    throw new Error(
+      'SHARE_QUANTITY_PRECISION must be an integer between 0 and 18',
+    );
+  }
   const marketTimezone = env.MARKET_TIMEZONE ?? 'America/New_York';
   if (!IANAZone.isValidZone(marketTimezone)) {
     throw new Error('MARKET_TIMEZONE must be a valid IANA timezone');
