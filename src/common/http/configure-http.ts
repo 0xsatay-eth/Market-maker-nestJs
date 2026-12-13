@@ -1,4 +1,5 @@
 import {
+  type ArgumentMetadata,
   BadRequestException,
   INestApplication,
   Logger,
@@ -8,6 +9,31 @@ import type { NextFunction, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { ApiExceptionFilter } from './api-exception.filter';
+
+class HttpValidationPipe extends ValidationPipe {
+  override transform(
+    value: unknown,
+    metadata: ArgumentMetadata,
+  ): Promise<unknown> {
+    // Nest and class-transformer strip these fields before whitelist validation.
+    const pending: unknown[] = [value];
+    while (pending.length > 0) {
+      const node = pending.pop();
+      if (node === null || typeof node !== 'object') continue;
+
+      for (const [key, child] of Object.entries(node) as [string, unknown][]) {
+        if (key === 'prototype' || Object.hasOwn(Object.prototype, key)) {
+          throw new BadRequestException({
+            code: 'VALIDATION_ERROR',
+            message: 'Request contains an unsupported property.',
+          });
+        }
+        if (child !== null && typeof child === 'object') pending.push(child);
+      }
+    }
+    return super.transform(value, metadata);
+  }
+}
 
 export function configureHttp(app: INestApplication): void {
   const logger = new Logger('HTTP');
@@ -29,7 +55,7 @@ export function configureHttp(app: INestApplication): void {
 
   app.useGlobalFilters(new ApiExceptionFilter());
   app.useGlobalPipes(
-    new ValidationPipe({
+    new HttpValidationPipe({
       transform: true,
       whitelist: true,
       forbidNonWhitelisted: true,

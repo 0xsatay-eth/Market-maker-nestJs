@@ -19,6 +19,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiPayloadTooLargeResponse,
   ApiTags,
   ApiUnprocessableEntityResponse,
   getSchemaPath,
@@ -89,6 +90,10 @@ export class OrdersController {
         description: 'URI of the generated order.',
       },
     },
+  })
+  @ApiPayloadTooLargeResponse({
+    type: ApiErrorDto,
+    description: 'The JSON body exceeds the parser size limit.',
   })
   @ApiUnprocessableEntityResponse({
     type: ApiErrorDto,

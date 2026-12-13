@@ -286,6 +286,41 @@ describe('orders API', () => {
     },
   );
 
+  it.each(['constructor', '__proto__', 'prototype', 'toString'])(
+    'rejects a nested property removed by transformation (%s)',
+    async (key) => {
+      const payload = {
+        ...validBuy,
+        portfolio: [{ symbol: 'AAPL', weight: '100', [key]: 0 }],
+      };
+      await http.post(PATH).send(payload).expect(400, {
+        code: 'VALIDATION_ERROR',
+        message: 'Request contains an unsupported property.',
+      });
+      await http.get(PATH).expect(200, EMPTY_PAGE);
+    },
+  );
+
+  it('returns a generic parser error for malformed JSON', async () => {
+    await http
+      .post(PATH)
+      .set('Content-Type', 'application/json')
+      .send('{"amount": invalid_marker}')
+      .expect(400, { code: 'BAD_REQUEST', message: 'Invalid request syntax.' });
+    await http.get(PATH).expect(200, EMPTY_PAGE);
+  });
+
+  it('returns 413 for a request body above the parser limit', async () => {
+    await http
+      .post(PATH)
+      .send({ ...validBuy, amount: '1'.repeat(105 * 1024) })
+      .expect(413, {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Request body is too large.',
+      });
+    await http.get(PATH).expect(200, EMPTY_PAGE);
+  });
+
   it('lists and paginates newest-first history', async () => {
     const first = await createOrder();
     now.mockReturnValue(new Date('2026-03-09T15:30:00Z'));
@@ -409,6 +444,7 @@ describe('orders API', () => {
             responses: {
               201: jsonSchema(orderSchema),
               400: jsonSchema({ $ref: '#/components/schemas/ApiErrorDto' }),
+              413: jsonSchema({ $ref: '#/components/schemas/ApiErrorDto' }),
               422: jsonSchema({ $ref: '#/components/schemas/ApiErrorDto' }),
             },
           },
