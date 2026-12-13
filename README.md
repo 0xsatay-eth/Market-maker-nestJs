@@ -47,16 +47,16 @@ settings stop startup with a message identifying the setting.
 
 The modular monolith currently contains configuration in `src/config/`, shared HTTP
 infrastructure in `src/common/http/`, and the health endpoint in `src/health/`.
-The `src/orders/domain/` layer contains the standalone allocation and share sizing
-engine. Future phases will add market scheduling, order use cases, and in-memory
-persistence within the orders feature.
+The `src/orders/domain/` layer calculates allocations and market schedules.
+The `src/orders/application/` service coordinates instruction generation and
+history through a repository contract. The orders module wires the service to
+validated settings, a system clock, and one in-memory repository per application.
 
-NestJS uses the Express adapter. dotenv loads local settings, class-validator
-and class-transformer validate request DTOs, and the global exception filter
-returns a consistent JSON error envelope. Decimal.js handles allocation, share sizing, and price validation. Luxon validates
-the market timezone and will support scheduling. NestJS Swagger is
-installed for the later API documentation phase. Jest and Supertest cover the
-foundation.
+NestJS uses the Express adapter. dotenv loads settings, class-validator and
+class-transformer validate DTOs, and the exception filter returns consistent
+JSON errors. Decimal.js handles financial math and Luxon handles market-local
+time. Jest and Supertest cover the application. Swagger is installed for the
+public order API phase.
 
 ## Financial calculation policy
 
@@ -90,3 +90,27 @@ For USD 100.00 at 60/40 and USD 100.00 per share, AAPL receives USD 60.00
 for 0.600 shares and TSLA receives USD 40.00 for 0.400 shares. At three
 decimals, a USD 1.00 target and USD 3.00 per share produces 0.333 shares,
 USD 0.999 estimated notional, and USD 0.001 residual.
+
+## Market scheduling and order history
+
+The default market session runs Monday through Friday in `America/New_York`,
+from 09:30 inclusive to 16:00 exclusive. During the session an instruction is
+eligible immediately. Before opening, it is eligible at that day's open.
+At or after closing or on a weekend, it is eligible at the next weekday's
+open. The scheduler uses the configured timezone and session hours, advances by
+local calendar days across daylight saving transitions, and returns UTC ISO 8601
+timestamps. For custom hours in a repeated local hour it uses the earlier
+instant. Luxon shifts nonexistent local times forward by the time change. A
+session whose adjusted opening is at or after its closing is skipped.
+
+Public holidays, exchange-specific calendars, early closures, and trading halts
+are outside the weekday model. Stored status is always `GENERATED`; eligibility
+is a schedule captured at creation. Brokerage execution and fills are outside
+the assessment.
+
+Each instruction snapshots the submitted portfolio, effective prices, quantities,
+precision, and schedule. History is process-local and starts empty on restart.
+The repository copies records on writes and reads. Pages sort newest first by
+creation time and break timestamp ties by ascending ID. The default page is
+20 records at offset zero, with a maximum limit of 100. Pages report the total
+at each read; new orders between requests can shift offset-based pages.

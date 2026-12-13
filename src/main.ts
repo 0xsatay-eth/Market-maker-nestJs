@@ -13,7 +13,9 @@ async function bootstrap(): Promise<void> {
   }
 
   const config = loadApplicationConfig(process.env);
-  const app = await NestFactory.create(AppModule, { abortOnError: false });
+  const app = await NestFactory.create(AppModule.register(config), {
+    abortOnError: false,
+  });
   try {
     configureHttp(app);
     await app.listen(config.port);

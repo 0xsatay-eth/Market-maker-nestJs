@@ -4,6 +4,8 @@ import { IsString } from 'class-validator';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureHttp } from '../src/common/http/configure-http';
+import { loadApplicationConfig } from '../src/config/application.config';
+import { OrdersService } from '../src/orders/application/orders.service';
 
 class TestPayload {
   @IsString()
@@ -24,7 +26,15 @@ describe('application bootstrap', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      imports: [AppModule],
+      imports: [
+        AppModule.register(
+          loadApplicationConfig({
+            DEFAULT_STOCK_PRICE: '10',
+            SHARE_QUANTITY_PRECISION: '7',
+            MARKET_TIMEZONE: 'Etc/UTC',
+          }),
+        ),
+      ],
       controllers: [TestValidationController],
     }).compile();
 
@@ -36,6 +46,20 @@ describe('application bootstrap', () => {
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  it('wires the orders service and a shared repository with validated settings', () => {
+    const service = app.get(OrdersService);
+    const order = service.create({
+      side: 'SELL',
+      totalAmount: '100.00',
+      positions: [{ symbol: 'AAPL', allocationPercent: '100' }],
+    });
+
+    expect(order.quantityPrecision).toBe(7);
+    expect(order.lines[0].quantity).toBe('10.0000000');
+    expect(order.schedule.marketTimezone).toBe('Etc/UTC');
+    expect(app.get(OrdersService).getById(order.id)).toEqual(order);
   });
 
   it('returns the health status', async () => {
