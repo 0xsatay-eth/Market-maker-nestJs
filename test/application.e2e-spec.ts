@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module';
 import { configureHttp } from '../src/common/http/configure-http';
 import { loadApplicationConfig } from '../src/config/application.config';
 import { OrdersService } from '../src/orders/application/orders.service';
+import { ORDERS_CLOCK } from '../src/orders/orders.module';
 
 class TestPayload {
   @IsString()
@@ -36,7 +37,10 @@ describe('application bootstrap', () => {
         ),
       ],
       controllers: [TestValidationController],
-    }).compile();
+    })
+      .overrideProvider(ORDERS_CLOCK)
+      .useValue(() => new Date('2026-03-09T10:00:00.000Z'))
+      .compile();
 
     app = module.createNestApplication({ logger: false });
     configureHttp(app);

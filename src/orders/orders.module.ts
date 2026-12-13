@@ -1,10 +1,13 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { ApplicationConfig } from '../config/application.config';
 import { OrdersService } from './application/orders.service';
+import { OrdersController } from './http/orders.controller';
 import { MarketScheduler } from './domain/market-scheduler';
 import { InMemoryOrderRepository } from './infrastructure/in-memory-order.repository';
 
-@Module({})
+export const ORDERS_CLOCK = Symbol('ORDERS_CLOCK');
+
+@Module({ controllers: [OrdersController] })
 export class OrdersModule {
   static register(config: ApplicationConfig): DynamicModule {
     const {
@@ -18,6 +21,7 @@ export class OrdersModule {
       module: OrdersModule,
       providers: [
         InMemoryOrderRepository,
+        { provide: ORDERS_CLOCK, useValue: () => new Date() },
         {
           provide: MarketScheduler,
           useFactory: () =>
@@ -29,16 +33,17 @@ export class OrdersModule {
         },
         {
           provide: OrdersService,
-          inject: [MarketScheduler, InMemoryOrderRepository],
+          inject: [MarketScheduler, InMemoryOrderRepository, ORDERS_CLOCK],
           useFactory: (
             scheduler: MarketScheduler,
             repository: InMemoryOrderRepository,
+            now: () => Date,
           ) =>
             new OrdersService(
               { defaultStockPrice, shareQuantityPrecision },
               scheduler,
               repository,
-              () => new Date(),
+              now,
             ),
         },
       ],

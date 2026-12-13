@@ -20,10 +20,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
     if (status >= 500) {
-      this.logger.error(
-        'Unhandled HTTP error',
-        exception instanceof Error ? exception.stack : undefined,
-      );
+      this.logger.error({
+        message: 'Unhandled HTTP error',
+        requestId: response.getHeader('X-Request-Id'),
+      });
       response.status(status).json({
         code: 'INTERNAL_ERROR',
         message: 'An unexpected error occurred.',

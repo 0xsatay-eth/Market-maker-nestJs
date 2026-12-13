@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { config as loadDotenv } from 'dotenv';
 import { AppModule } from './app.module';
 import { configureHttp } from './common/http/configure-http';
+import { configureOpenApi } from './common/http/configure-openapi';
 import { loadApplicationConfig } from './config/application.config';
 
 async function bootstrap(): Promise<void> {
@@ -18,6 +19,7 @@ async function bootstrap(): Promise<void> {
   });
   try {
     configureHttp(app);
+    configureOpenApi(app);
     await app.listen(config.port);
   } catch (error) {
     await app.close();

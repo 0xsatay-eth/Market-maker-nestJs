@@ -1,7 +1,9 @@
-import type {
-  OrderPage,
-  OrderPagination,
-  OrderRepository,
+import {
+  DEFAULT_ORDER_PAGE_LIMIT,
+  MAX_ORDER_PAGE_LIMIT,
+  type OrderPage,
+  type OrderPagination,
+  type OrderRepository,
 } from '../application/order.repository';
 import type { GeneratedOrder } from '../domain/generated-order';
 
@@ -20,10 +22,17 @@ export class InMemoryOrderRepository implements OrderRepository {
     return order === undefined ? undefined : structuredClone(order);
   }
 
-  list({ limit = 20, offset = 0 }: OrderPagination = {}): OrderPage {
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+  list({
+    limit = DEFAULT_ORDER_PAGE_LIMIT,
+    offset = 0,
+  }: OrderPagination = {}): OrderPage {
+    if (
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > MAX_ORDER_PAGE_LIMIT
+    ) {
       throw new RangeError(
-        'Order page limit must be an integer between 1 and 100.',
+        `Order page limit must be an integer between 1 and ${MAX_ORDER_PAGE_LIMIT}.`,
       );
     }
     if (!Number.isSafeInteger(offset) || offset < 0) {

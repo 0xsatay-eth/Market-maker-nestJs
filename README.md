@@ -55,8 +55,39 @@ validated settings, a system clock, and one in-memory repository per application
 NestJS uses the Express adapter. dotenv loads settings, class-validator and
 class-transformer validate DTOs, and the exception filter returns consistent
 JSON errors. Decimal.js handles financial math and Luxon handles market-local
-time. Jest and Supertest cover the application. Swagger is installed for the
-public order API phase.
+time. Jest and Supertest cover the application. Swagger serves the HTTP contract and examples.
+
+## HTTP API
+
+| Method | Path                 | Success                                                      |
+| ------ | -------------------- | ------------------------------------------------------------ |
+| GET    | `/health`            | `200` with the application status                            |
+| POST   | `/api/v1/orders`     | `201` with the generated instruction and a `Location` header |
+| GET    | `/api/v1/orders`     | `200` with `items`, `total`, `limit`, and `offset`           |
+| GET    | `/api/v1/orders/:id` | `200` with a stored instruction                              |
+| GET    | `/docs`              | Swagger UI                                                   |
+| GET    | `/docs-json`         | OpenAPI JSON document                                        |
+
+```sh
+curl -i http://localhost:3000/api/v1/orders \
+  -H 'Content-Type: application/json' \
+  -d '{"side":"BUY","amount":"100.00","portfolio":[{"symbol":"AAPL","weight":"60","marketPrice":"185.00"},{"symbol":"TSLA","weight":"40"}]}'
+
+curl -sS 'http://localhost:3000/api/v1/orders?limit=10&offset=0'
+curl -sS 'http://localhost:3000/api/v1/orders/<id>'
+```
+
+Use the ID from the create response for the individual lookup. For a SELL,
+send `"side":"SELL"` with the same positive amount and weight rules. Omit
+a position's `marketPrice` to use the configured default.
+
+Financial request and response values are decimal strings. Invalid fields,
+unknown properties, invalid pagination, and malformed UUIDs return `400`.
+Portfolio rule violations such as duplicate symbols, incorrect weight totals,
+and all-zero quantities return `422`. A valid UUID with no stored instruction
+returns `404`. Errors have a `code`, a `message`, and optional validation
+`details`. Completed requests log method, path, status, elapsed milliseconds,
+and the generated ID returned in the `X-Request-Id` response header.
 
 ## Financial calculation policy
 
